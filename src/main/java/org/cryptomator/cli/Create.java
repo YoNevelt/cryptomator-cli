@@ -61,6 +61,7 @@ public class Create implements Callable<Integer> {
 
         try (var passphraseContainer = passwordSource.readPassphrase()) {
             passwordSource.confirmPassphrase();
+            PasswordSource.checkMinimumLength(passphraseContainer.content());
 
             // Throw exception if there's something already there.
             Files.createDirectory(pathToVault);
