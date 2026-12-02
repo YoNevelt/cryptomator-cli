@@ -16,6 +16,7 @@ public class PasswordSource {
 
     public static final Logger LOG = LoggerFactory.getLogger(PasswordSource.class);
     private static final int MAX_PASSPHRASE_FILE_SIZE = 5_000; //5KB
+    static final int MIN_NEW_PASSPHRASE_LENGTH = 8; //same minimum as the Cryptomator desktop app
 
     @CommandLine.Option(names = {"--password:stdin"}, paramLabel = "Passphrase", description = "Passphrase, read from STDIN", interactive = true)
     char[] passphraseStdin = null;
@@ -31,42 +32,61 @@ public class PasswordSource {
             System.out.println("\n"); //otherwise other output might not be clearly separated on the console
             return new Passphrase(passphraseStdin);
         } else if (passphraseEnvironmentVariable != null) {
-            return readPassphraseFromEnvironment();
+            return readPassphraseFromEnvironment(passphraseEnvironmentVariable);
         } else if (passphraseFile != null) {
-            return readPassphraseFromFile();
+            return readPassphraseFromFile(passphraseFile);
         }
         throw new IllegalStateException("Passphrase source not specified, but required.");
     }
 
     void confirmPassphrase() throws IOException {
+        confirmInteractivePassphrase(passphraseStdin, "Confirm passphrase: ");
+    }
+
+    /**
+     * Asks the user to type an interactively entered passphrase a second time and compares both inputs.
+     *
+     * @param typedPassphrase the passphrase entered interactively, or {@code null} if the passphrase came from a non-interactive source
+     * @param prompt          the prompt shown for the confirmation input
+     */
+    static void confirmInteractivePassphrase(char[] typedPassphrase, String prompt) {
         // Don't confirm the passphrase if stdin is piped. Since JDK 22, System.console() also returns a non-null object for piped stdin, hence the additional isTerminal() check.
-        if (passphraseStdin == null || System.console() == null || !System.console().isTerminal()) {
+        if (typedPassphrase == null || System.console() == null || !System.console().isTerminal()) {
             return;
         }
-        char[] confirmationInput = System.console().readPassword("Confirm passphrase: ");
+        char[] confirmationInput = System.console().readPassword(prompt);
         if (confirmationInput == null) {
             throw new PassphraseNotConfirmedException("Passphrase confirmation failed (EOF reached).");
         }
         try (Passphrase confirmationPassphrase = new Passphrase(confirmationInput)) {
             System.out.println("\n");
-            if (!Arrays.equals(passphraseStdin, confirmationPassphrase.content)) {
+            if (!Arrays.equals(typedPassphrase, confirmationPassphrase.content)) {
                 throw new PassphraseNotConfirmedException("Passphrase does not match. Please try again.");
             }
         }
     }
 
-    private Passphrase readPassphraseFromEnvironment() {
-        LOG.debug("Reading passphrase from env variable '{}'", passphraseEnvironmentVariable);
-        var tmp = System.getenv(passphraseEnvironmentVariable);
+    /**
+     * Rejects passphrases that are too short to be set for a vault. Only meant for passphrases that are about to be <em>set</em>, not for unlocking.
+     */
+    static void checkMinimumLength(char[] newPassphrase) {
+        if (newPassphrase.length < MIN_NEW_PASSPHRASE_LENGTH) {
+            throw new PassphraseTooShortException("The passphrase must be at least " + MIN_NEW_PASSPHRASE_LENGTH + " characters long.");
+        }
+    }
+
+    static Passphrase readPassphraseFromEnvironment(String environmentVariable) {
+        LOG.debug("Reading passphrase from env variable '{}'", environmentVariable);
+        var tmp = System.getenv(environmentVariable);
         if (tmp == null) {
-            throw new ReadingEnvironmentVariableFailedException("Environment variable " + passphraseEnvironmentVariable + " is not defined.");
+            throw new ReadingEnvironmentVariableFailedException("Environment variable " + environmentVariable + " is not defined.");
         }
         char[] result = new char[tmp.length()];
         tmp.getChars(0, tmp.length(), result, 0);
         return new Passphrase(result);
     }
 
-    private Passphrase readPassphraseFromFile() throws ReadingFileFailedException {
+    static Passphrase readPassphraseFromFile(Path passphraseFile) throws ReadingFileFailedException {
         LOG.debug("Reading passphrase from file '{}'.", passphraseFile);
         byte[] fileContent = null;
         CharBuffer charWrapper = null;
@@ -76,15 +96,25 @@ public class PasswordSource {
             }
             fileContent = Files.readAllBytes(passphraseFile);
             charWrapper = StandardCharsets.UTF_8.decode(ByteBuffer.wrap(fileContent));
-            //strips newline, since most files on linux end with a new line
-            var length = charWrapper.limit();
-            if(length > 0 && charWrapper.get(length - 1) == '\n') {
-               length--;
+            //skips a UTF-8 byte order mark, as written by some Windows editors
+            var start = charWrapper.position();
+            if (charWrapper.limit() > start && charWrapper.get(start) == '﻿') {
+                start++;
             }
+            //strips a single trailing line break (LF or CRLF), since most files end with a new line
+            var end = charWrapper.limit();
+            if (end > start && charWrapper.get(end - 1) == '\n') {
+                end--;
+                if (end > start && charWrapper.get(end - 1) == '\r') {
+                    end--;
+                }
+            }
+            var length = end - start;
             if (length == 0) {
                 throw new ReadingFileFailedException("Password file is empty.");
             }
             char[] content = new char[length];
+            charWrapper.position(start);
             charWrapper.get(content);
             return new Passphrase(content);
         } catch (IOException e) {
@@ -130,6 +160,12 @@ public class PasswordSource {
       PassphraseNotConfirmedException(String msg) {
         super(msg);
       }
+    }
+
+    static class PassphraseTooShortException extends PasswordSourceException {
+        PassphraseTooShortException(String msg) {
+            super(msg);
+        }
     }
 
     record Passphrase(char[] content) implements AutoCloseable {

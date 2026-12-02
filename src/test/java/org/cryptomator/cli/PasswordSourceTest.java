@@ -136,4 +136,42 @@ class PasswordSourceTest {
 
         assertArrayEquals(new char[content.length], content);
     }
+
+    @Test
+    @DisplayName("readPassphrase strips a trailing CRLF from the file content")
+    void readPassphraseStripsTrailingCrlfFromFileContent() throws IOException {
+        var source = new PasswordSource();
+        source.passphraseFile = Files.writeString(tmp.resolve("passphrase.txt"), PASSPHRASE + "\r\n");
+
+        try (var passphrase = source.readPassphrase()) {
+            assertArrayEquals(PASSPHRASE.toCharArray(), passphrase.content());
+        }
+    }
+
+    @Test
+    @DisplayName("readPassphrase skips a leading UTF-8 byte order mark")
+    void readPassphraseSkipsUtf8Bom() throws IOException {
+        var source = new PasswordSource();
+        source.passphraseFile = Files.writeString(tmp.resolve("passphrase.txt"), "\uFEFF" + PASSPHRASE + "\r\n");
+
+        try (var passphrase = source.readPassphrase()) {
+            assertArrayEquals(PASSPHRASE.toCharArray(), passphrase.content());
+        }
+    }
+
+    @Test
+    @DisplayName("readPassphrase fails if the file only contains a BOM and CRLF")
+    void readPassphraseFailsIfFileOnlyContainsBomAndCrlf() throws IOException {
+        var source = new PasswordSource();
+        source.passphraseFile = Files.writeString(tmp.resolve("bom.txt"), "\uFEFF\r\n");
+
+        assertThrows(PasswordSource.ReadingFileFailedException.class, source::readPassphrase);
+    }
+
+    @Test
+    @DisplayName("checkMinimumLength rejects passphrases shorter than 8 characters")
+    void checkMinimumLengthRejectsShortPassphrases() {
+        assertThrows(PasswordSource.PassphraseTooShortException.class, () -> PasswordSource.checkMinimumLength("1234567".toCharArray()));
+        assertDoesNotThrow(() -> PasswordSource.checkMinimumLength("12345678".toCharArray()));
+    }
 }

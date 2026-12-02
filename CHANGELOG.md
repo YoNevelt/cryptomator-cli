@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The changelog starts with version 0.6.2.
 Changes to prior versions can be found on the [Github release page](https://github.com/cryptomator/cli/releases).
 
+## [Unreleased]
+
+### Added
+
+* `change-password` command: changes the passphrase of a vault (old/new passphrase from stdin, env or file), keeps a backup of the old masterkey file unless `--no-backup` is given
+* Minimum passphrase length of 8 characters for `create` and `change-password`, same as the desktop app
+
+### Fixed
+
+* Several `--…:stdin` passphrases can be piped in one after the other (one per line); before, the first one swallowed the rest of the input
+* Passphrase files with CRLF line ending or UTF-8 BOM (e.g. written by Windows tools) are read correctly
+* Expected errors (wrong passphrase, missing files, …) are shown as a single line instead of a stack trace; use `-v` for details
+
 ## [0.6.2] - 2025-04-10
 
 ### Changed

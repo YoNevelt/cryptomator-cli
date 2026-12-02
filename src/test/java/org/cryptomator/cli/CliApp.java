@@ -73,6 +73,22 @@ final class CliApp {
     }
 
     /**
+     * Runs the CLI to completion, feeding the given text to its STDIN.
+     *
+     * @param env additional environment variables for the process
+     * @param stdin text written (UTF-8) to the process' STDIN, which is closed afterwards
+     * @param args command line arguments
+     * @return exit code and combined stdout/stderr output
+     */
+    static Result runWithInput(Map<String, String> env, String stdin, String... args) throws IOException, InterruptedException {
+        try (var cli = start(env, args)) {
+            cli.writeInput(stdin);
+            int exitCode = cli.waitForExit(DEFAULT_TIMEOUT);
+            return new Result(exitCode, cli.output());
+        }
+    }
+
+    /**
      * Starts the CLI without waiting for it to exit, e.g. for the long-running unlock command.
      *
      * @param env additional environment variables for the process
@@ -115,6 +131,12 @@ final class CliApp {
 
         String output() {
             return output.toString();
+        }
+
+        void writeInput(String input) throws IOException {
+            try (var stdin = process.getOutputStream()) {
+                stdin.write(input.getBytes(StandardCharsets.UTF_8));
+            }
         }
 
         /**
