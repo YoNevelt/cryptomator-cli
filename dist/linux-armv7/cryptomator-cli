@@ -1,0 +1,45 @@
+#!/bin/sh
+# Cryptomator CLI (fork YoNevelt/cryptomator-cli: create, change-password, recovery key, nas-mount)
+# Build for 32-bit ARM Linux, hard-float (armv7l), e.g. WD My Cloud EX2 Ultra.
+# Runs on its own bundled Java runtime; nothing needs to be installed.
+
+# find the folder this script is in (also when called through a symlink)
+SELF="$0"
+while [ -h "$SELF" ]; do
+    LINK=$(readlink "$SELF")
+    case "$LINK" in
+        /*) SELF="$LINK" ;;
+        *) SELF="$(dirname "$SELF")/$LINK" ;;
+    esac
+done
+APP_DIR=$(cd "$(dirname "$SELF")" && pwd)
+JAVA="$APP_DIR/runtime/bin/java"
+
+if [ ! -x "$JAVA" ]; then
+    echo "cryptomator-cli: Java runtime missing or not executable: $JAVA" >&2
+    echo "Extract the archive with 'tar -xzf' on the NAS itself, so file permissions are kept." >&2
+    exit 1
+fi
+
+# Class-data cache for this app: makes later starts faster on the slow NAS CPU.
+# Written on first use next to this script (or into CM_CLI_CDS_DIR), only if that folder is writable and its
+# path has no spaces.
+CDS_DIR="${CM_CLI_CDS_DIR:-$APP_DIR}"
+CDS_OPTS=""
+case "$CDS_DIR" in
+    *" "*) ;;
+    *) if [ -w "$CDS_DIR" ]; then CDS_OPTS="-XX:SharedArchiveFile=$CDS_DIR/app-cds.jsa -XX:+AutoCreateSharedArchive -Xlog:cds=off -Xlog:cds+dynamic=off"; fi ;;
+esac
+
+# Memory: CM_CLI_XMX overrides the heap limit (an unlocked vault needs less than a vault being created).
+# shellcheck disable=SC2086
+exec "$JAVA" \
+    -Dorg.cryptomator.cli.version=@VERSION@ \
+    -Dfile.encoding=utf-8 \
+    "-Djava.security.properties=$APP_DIR/conf/nas.security" \
+    "-Dlibrary.jansi.path=$APP_DIR/lib" \
+    --enable-native-access=org.fusesource.jansi \
+    -Xss5m "-Xmx${CM_CLI_XMX:-256m}" \
+    $CDS_OPTS \
+    -p "$APP_DIR/mods" \
+    -m org.cryptomator.cli/org.cryptomator.cli.CryptomatorCli "$@"
