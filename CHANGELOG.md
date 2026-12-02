@@ -14,6 +14,9 @@ Changes to prior versions can be found on the [Github release page](https://gith
 
 * `change-password` command: changes the passphrase of a vault (old/new passphrase from stdin, env or file), keeps a backup of the old masterkey file unless `--no-backup` is given
 * Minimum passphrase length of 8 characters for `create` and `change-password`, same as the desktop app
+* Recovery keys compatible with the desktop app: `create --print-recovery-key`, `show-recovery-key` and `recover` (new passphrase from the recovery key)
+* `nas-mount` command: serves an unlocked vault through the kernel's FUSE protocol directly, without libfuse/jfuse - works with FUSE 2 kernels and on 32-bit ARM (e.g. WD My Cloud)
+* `build_linux_armv7.sh`: build for 32-bit ARM Linux (hard-float) with a bundled Liberica Java 25 runtime
 
 ### Fixed
 

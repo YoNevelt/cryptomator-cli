@@ -12,7 +12,7 @@ import picocli.CommandLine.RunLast;
         mixinStandardHelpOptions = true,
         version = "${org.cryptomator.cli.version}",
         description = "Manage Cryptomator vaults from the command line.",
-        subcommands = {Create.class, ChangePassword.class, Unlock.class, ListMounters.class, CommandLine.HelpCommand.class})
+        subcommands = {Create.class, ChangePassword.class, ShowRecoveryKey.class, Recover.class, Unlock.class, NasMount.class, ListMounters.class, CommandLine.HelpCommand.class})
 public class CryptomatorCli {
 
     private static final Logger LOG = LoggerFactory.getLogger(CryptomatorCli.class);

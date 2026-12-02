@@ -1,0 +1,7 @@
+# Extra Java security settings for this build (added to the runtime's defaults).
+#
+# Vault creation asks Java for a "strong" random generator. On Linux that normally reads /dev/random,
+# which on kernels older than 5.6 (the EX2 Ultra runs 4.14) can block for minutes when the kernel's
+# entropy estimate is low - typical for a headless NAS. /dev/urandom uses the same kernel generator,
+# is fully seeded once the system has booted, and does not block, so it is used instead.
+securerandom.strongAlgorithms=NativePRNGNonBlocking:SUN,DRBG:SUN

@@ -63,6 +63,30 @@ What happens:
 > [!NOTE]
 > Passphrase files may end with a single LF or CRLF line break and may start with a UTF-8 BOM; both are ignored.
 
+## Recovery Key
+
+The recovery key is the same 44-word key as in the desktop app (Vault Options > Recovery Key): keys made here work there and vice versa.
+
+```shell
+cryptomator-cli create --password:stdin --print-recovery-key /path/to/newVault   # prints "Recovery key: <44 words>"
+cryptomator-cli show-recovery-key --password:stdin /path/to/vault
+cryptomator-cli recover --recovery-key:stdin --new-password:stdin /path/to/vault  # new passphrase when the old one is lost
+```
+`recover` checks the key against the vault's configuration before changing anything and keeps a backup of the old masterkey file (`masterkey.cryptomator.<hash>.bkup`) unless `--no-backup` is given. Anyone who has the recovery key can open the vault - keep it offline.
+
+## NAS: 32-bit ARM and FUSE 2 (`nas-mount`)
+
+Cryptomator's FUSE integration (jfuse) needs libfuse 3 and a 64-bit CPU. `nas-mount` instead talks to the Linux kernel's FUSE protocol directly (`/dev/fuse`, protocol 7.x), so an unlocked vault can be mounted on devices such as a WD My Cloud EX2 Ultra (ARMv7, Linux 4.14, FUSE 2 only). Encryption still goes through cryptofs, so vaults stay fully compatible.
+
+`nas-mount` does not mount by itself: the caller opens `/dev/fuse` and mounts it (as root), then starts `nas-mount` with the FUSE device as standard input - ideally as the user who should own the vault's files. The passphrase must come from `--password:file` or `--password:env`. The [Cryptomator Vaults app](https://github.com/YoNevelt/wd-cloud-tools) for WD My Cloud OS 5 does this with a small helper (`cm-run`) and a dashboard page.
+
+```shell
+cryptomator-cli nas-mount --password:file=/proc/self/fd/3 [--uid N --gid N] [--read-only] /path/to/vault < /dev/fuse-already-mounted
+```
+It runs until the mount is unmounted (`umount <mountpoint>`). Every file is shown as owned by `--uid`/`--gid`; extended attributes, hard links and network locks are not supported.
+
+`build_linux_armv7.sh` builds `target/cryptomator-cli-armv7.tar.gz` for 32-bit ARM Linux (hard-float) with a trimmed Java 25 runtime (BellSoft Liberica); see `dist/linux-armv7/README-NAS.txt`.
+
 ## Filesystem Integration
 
 To integrate the unlocked vault into the filesystem, cryptomator-cli relies on third party libraries which must be installed separately.

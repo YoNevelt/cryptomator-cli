@@ -13,6 +13,7 @@ import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model;
+import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
@@ -53,6 +54,9 @@ public class Create implements Callable<Integer> {
     @ArgGroup(multiplicity = "1")
     PasswordSource passwordSource;
 
+    @Option(names = "--print-recovery-key", description = "After creating the vault, print its recovery key (44 words, as in the desktop app). Keep it somewhere safe and offline.")
+    boolean printRecoveryKey = false;
+
     private SecureRandom csprng = null;
 
     @Override
@@ -69,10 +73,17 @@ public class Create implements Callable<Integer> {
             try (var masterkey = Masterkey.generate(csprng)) {
                 persistMasterkey(pathToVault, masterkey, passphraseContainer.content());
                 initializeVault(pathToVault, masterkey);
+                LOG.info("Vault created successfully in {}", pathToVault);
+                if (printRecoveryKey) {
+                    byte[] raw = masterkey.getEncoded();
+                    try {
+                        System.out.println(ShowRecoveryKey.OUTPUT_PREFIX + RecoveryKey.encode(raw));
+                    } finally {
+                        java.util.Arrays.fill(raw, (byte) 0);
+                    }
+                }
             }
         }
-
-        LOG.info("Vault created successfully in {}", pathToVault);
         return 0;
     }
 
