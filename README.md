@@ -85,7 +85,7 @@ cryptomator-cli nas-mount --password:file=/proc/self/fd/3 [--uid N --gid N] [--r
 ```
 It runs until the mount is unmounted (`umount <mountpoint>`). Every file is shown as owned by `--uid`/`--gid`; extended attributes, hard links and network locks are not supported.
 
-`build_linux_armv7.sh` builds `target/cryptomator-cli-armv7.tar.gz` for 32-bit ARM Linux (hard-float) with a trimmed Java 25 runtime (BellSoft Liberica); see `dist/linux-armv7/README-NAS.txt`.
+`build_linux_armv7.sh` builds `target/cryptomator-cli-armv7.tar.gz` for 32-bit ARM Linux (hard-float) with a trimmed Java 27 runtime (BellSoft Liberica); see `dist/linux-armv7/README-NAS.txt`.
 
 ## Filesystem Integration
 

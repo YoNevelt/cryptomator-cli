@@ -31,6 +31,11 @@ case "$CDS_DIR" in
     *) if [ -w "$CDS_DIR" ]; then CDS_OPTS="-XX:SharedArchiveFile=$CDS_DIR/app-cds.jsa -XX:+AutoCreateSharedArchive -Xlog:cds=off -Xlog:cds+dynamic=off"; fi ;;
 esac
 
+# Java 27's ergonomics for 32-bit ARM pick an invalid number of JIT compiler threads on a 2-core CPU (like the
+# EX2 Ultra's) and the VM aborts at start ("CICompilerCount is too large"); giving the number explicitly avoids it.
+JIT_OPTS=""
+if [ "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)" -ge 2 ] 2>/dev/null; then JIT_OPTS="-XX:CICompilerCount=2"; fi
+
 # Memory: CM_CLI_XMX overrides the heap limit (an unlocked vault needs less than a vault being created).
 # shellcheck disable=SC2086
 exec "$JAVA" \
@@ -38,8 +43,8 @@ exec "$JAVA" \
     -Dfile.encoding=utf-8 \
     "-Djava.security.properties=$APP_DIR/conf/nas.security" \
     "-Dlibrary.jansi.path=$APP_DIR/lib" \
-    --enable-native-access=org.fusesource.jansi \
+    --enable-native-access=org.fusesource.jansi,org.cryptomator.frontend.fuse \
     -Xss5m "-Xmx${CM_CLI_XMX:-256m}" \
-    $CDS_OPTS \
+    $JIT_OPTS $CDS_OPTS \
     -p "$APP_DIR/mods" \
     -m org.cryptomator.cli/org.cryptomator.cli.CryptomatorCli "$@"

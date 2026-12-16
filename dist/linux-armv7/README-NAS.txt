@@ -1,7 +1,7 @@
 Cryptomator CLI for 32-bit ARM Linux (armv7l, hard-float) - e.g. WD My Cloud EX2 Ultra
 =====================================================================================
 
-Built from YoNevelt/cryptomator-cli with a trimmed Java 25 runtime (BellSoft Liberica, ARM 32-bit
+Built from YoNevelt/cryptomator-cli with a trimmed Java 27 runtime (BellSoft Liberica, ARM 32-bit
 hard-float). Nothing needs to be installed on the NAS - the runtime is included.
 
 Requirements: armv7l CPU, glibc 2.18 or newer, zlib (libz.so.1). WD OS 5 has all of these.
